@@ -1,0 +1,25 @@
+# Demo image for "Safe and Smooth: Certified Continuous-Time Range-Only Localization" (RA-L 2023).
+# Build:  docker build -f docker/Dockerfile.demo -t safe_and_smooth:demo .
+# Demo:   docker run --rm --init --cpus=2 --memory=6g -v "$PWD/out:/out" safe_and_smooth:demo
+#         (mkdir -p out first; prints "[demo] RESULT: PASS|FAIL", writes demo.png and demo.json)
+# Tests:  docker run --rm safe_and_smooth:demo python -m pytest -q _test
+# Full studies: docker/noise_study.sh, docker/analyse.py, docker/study.py (see CLAUDE.md)
+FROM python:3.10-slim-bookworm
+
+# poly_matrix: the commit the submodule points to (upstream Dockerfile takes an unpinned HEAD)
+ARG POLY_MATRIX=8a309bfd90272fe35bf7d323b4426b0273d2b5bc
+
+RUN pip install --no-cache-dir numpy==1.24.4 scipy==1.10.0 pandas==1.5.3 matplotlib==3.8.1 \
+        progressbar2==4.0.0 PyYAML==6.0.1 pytest==7.4.4 \
+ && pip install --no-cache-dir --no-deps \
+        "https://github.com/utiasASRL/poly_matrix/archive/${POLY_MATRIX}.tar.gz"
+
+RUN useradd --create-home --uid 1001 demo && mkdir /out && chown demo /out
+WORKDIR /opt/safe_and_smooth
+COPY --chown=demo . .
+RUN pip install --no-cache-dir --no-deps . && chown demo /opt/safe_and_smooth
+
+ENV MPLBACKEND=Agg MPLCONFIGDIR=/home/demo/.mpl PYTHONUNBUFFERED=1 OUT_DIR=/out \
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+USER demo
+CMD ["python", "docker/demo.py"]
